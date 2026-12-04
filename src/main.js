@@ -120,7 +120,7 @@ function showTab(tab) {
     $(`panel-${button.dataset.tab}`).hidden = !on
   }
   if (tab === 'history') renderHistory()
-  if (tab === 'sync') fillSyncSelects()
+  if (tab === 'sync') { fillSyncSelects(); renderSchedules().catch(() => {}) }
 }
 for (const button of document.querySelectorAll('[data-tab]')) button.addEventListener('click', () => showTab(button.dataset.tab))
 
@@ -214,6 +214,7 @@ function renderBreadcrumb() {
 async function loadFiles() {
   const area = $('fileArea')
   renderBreadcrumb()
+  showSize()
   $('newFolderButton').disabled = !state.remote
   $('refreshButton').disabled = !state.remote
   if (!state.remote) {
@@ -370,6 +371,7 @@ async function renderHistory() {
     return el('article', { class: 'card entry', 'aria-label': `${route(job)} ${t(job.status)}` },
       el('div', { class: 'entry-head' },
         el('span', { class: `badge ${job.status}`, text: t(job.status) }),
+        job.trigger === 'schedule' ? el('span', { class: 'badge schedule', text: t('scheduled') }) : null,
         el('span', { class: 'entry-route', text: route(job) }),
       ),
       el('div', { class: 'entry-meta' },
@@ -394,6 +396,125 @@ $('clearHistoryButton').addEventListener('click', async () => {
   await api('DELETE', 'history').catch((e) => toast(e.message, true))
   renderHistory()
 })
+
+// ---- New feature: folder size --------------------------------------------------------
+
+async function showSize() {
+  const box = $('sizeText')
+  box.textContent = ''
+  if (!state.remote) return
+  const remote = state.remote
+  try {
+    const { count, bytes: total } = await api('POST', 'size', { remote })
+    if (remote === state.remote) box.textContent = t('sizeSummary', { count, size: bytes(total) })
+  } catch {}
+}
+
+// ---- New feature: search -------------------------------------------------------------
+
+let searching = ''
+$('searchForm').addEventListener('submit', (event) => { event.preventDefault(); runSearch($('searchInput').value.trim()) })
+$('searchInput').addEventListener('input', () => { if (!$('searchInput').value.trim() && searching) { searching = ''; loadFiles() } })
+
+async function runSearch(query) {
+  searching = query
+  if (!query) return loadFiles()
+  if (!state.remote) return
+  const area = $('fileArea')
+  let items
+  try {
+    items = (await api('POST', 'search', { remote: state.remote, query })).items
+  } catch (error) { toast(error.message, true); return }
+  const head = el('div', { class: 'toolbar', style: 'padding:12px 16px' },
+    el('strong', { text: t('searchResults', { n: items.length }) }),
+    el('button', { type: 'button', class: 'button ghost', text: t('clearSearch'), onclick: () => { $('searchInput').value = ''; searching = ''; loadFiles() } }))
+  if (!items.length) {
+    area.replaceChildren(head, el('div', { class: 'empty', text: t('noResults', { q: query }) }))
+    return
+  }
+  const rows = items.map((item) => {
+    const folder = item.path.includes('/') ? item.path.slice(0, item.path.lastIndexOf('/')) : ''
+    return el('tr', {},
+      el('td', {}, el('div', { class: 'file-name' },
+        el('span', { class: `ficon ${item.isDir ? 'dir' : 'file'}` }, svg(item.isDir ? ICON.folder : ICON.file)),
+        el('button', { type: 'button', text: item.name, onclick: () => { searching = ''; $('searchInput').value = ''; state.path = item.isDir ? item.path : folder; save(); loadFiles() } }))),
+      el('td', { class: 'path-cell', text: folder ? `${state.remote} / ${folder}` : state.remote }),
+      el('td', { class: 'num', text: item.isDir ? '—' : bytes(item.size) }),
+    )
+  })
+  area.replaceChildren(head, el('table', { class: 'files', 'aria-label': t('search') },
+    el('thead', {}, el('tr', {}, el('th', { text: t('name') }), el('th', { text: t('folderIn') }), el('th', { class: 'num', text: t('size') }))),
+    el('tbody', {}, rows)))
+}
+
+// ---- New feature: preview ------------------------------------------------------------
+
+function syncChoice() {
+  return {
+    mode: document.querySelector('input[name="mode"]:checked').value,
+    from: { remote: $('fromRemote').value, path: $('fromPath').value.trim() },
+    to: { remote: $('toRemote').value, path: $('toPath').value.trim() },
+  }
+}
+
+$('previewButton').addEventListener('click', async () => {
+  const choice = syncChoice()
+  const card = $('previewCard')
+  try {
+    const { preview } = await api('POST', 'preview', choice)
+    const chip = (cls, text) => el('span', { class: `chip ${cls}`, text })
+    const line = (cls, mark, name) => el('li', {}, el('span', { class: `mark ${cls}`, text: mark }), el('span', { text: name }))
+    const lines = [
+      ...preview.copy.map((n) => line('copy', '+', n)),
+      ...preview.update.map((n) => line('update', '~', n)),
+      ...preview.delete.map((n) => line('delete', '−', n)),
+    ]
+    const nothing = !preview.copy.length && !preview.update.length && !preview.delete.length
+    card.replaceChildren(
+      el('div', { class: 'preview-head' },
+        el('span', { text: t('previewTitle', { route: route({ from: choice.from, to: choice.to }) }) }),
+        el('button', { type: 'button', class: 'icon-button', 'aria-label': t('cancel'), text: '×', onclick: () => { card.hidden = true } })),
+      el('div', { class: 'chips' },
+        chip('copy', t('willCopy', { n: preview.copy.length })),
+        chip('update', t('willUpdate', { n: preview.update.length })),
+        choice.mode === 'sync' ? chip('delete', t('willDelete', { n: preview.delete.length })) : null,
+        chip('same', t('sameCount', { n: preview.same }))),
+      nothing ? el('div', { class: 'hint', text: t('nothingToDo') }) : el('ul', { class: 'preview-list', 'aria-label': t('preview') }, lines),
+      preview.keep.length ? el('div', { class: 'hint', text: t('keepCount', { n: preview.keep.length }) }) : null,
+      el('div', { class: 'hint', text: t('previewNote') }),
+    )
+    card.hidden = false
+  } catch (error) { toast(error.message, true) }
+})
+
+// ---- New feature: scheduled syncs ---------------------------------------------------------
+
+async function renderSchedules() {
+  const list = $('scheduleList')
+  const { schedules } = await api('GET', 'schedules')
+  if (!schedules.length) { list.replaceChildren(el('li', { class: 'hint', text: t('noSchedules') })); return }
+  list.replaceChildren(...schedules.map((s) => el('li', { class: 'schedule', 'aria-label': `${t('schedules')}: ${route(s)}` },
+    el('span', { class: 'badge schedule', text: `${t('every')} ${s.everyMinutes} ${t('minutes')}` }),
+    el('div', { class: 'schedule-text' },
+      el('div', { class: 'schedule-route', text: `${s.mode === 'copy' ? t('modeCopy').split(/[：–]/)[0].trim() : t('sync')}  ${route(s)}` }),
+      el('div', { class: 'schedule-meta', text: `${t('nextRun')}: ${when(s.nextRun)}${s.lastRun ? `  ·  ${t('lastRun')}: ${when(s.lastRun)} ${s.lastStatus ? (t(s.lastStatus) === s.lastStatus ? s.lastStatus : t(s.lastStatus)) : ''}` : ''}` })),
+    el('button', { type: 'button', class: 'button ghost', text: t('runNow'), onclick: async () => {
+      try { const { job } = await api('POST', 'schedules/run', { id: s.id }); state.job = job; save(); watchJob(); renderSchedules() } catch (e) { toast(e.message, true) }
+    } }),
+    el('button', { type: 'button', class: 'icon-button', 'aria-label': `${t('deleteSchedule')}: ${route(s)}`, onclick: async () => {
+      await api('DELETE', 'schedules', { id: s.id }).catch((e) => toast(e.message, true)); renderSchedules()
+    } }, svg(ICON.trash)),
+  )))
+}
+
+$('scheduleForm').addEventListener('submit', async (event) => {
+  event.preventDefault()
+  try {
+    await api('POST', 'schedules', { ...syncChoice(), everyMinutes: Number($('scheduleEvery').value) })
+    renderSchedules()
+  } catch (error) { toast(error.message, true) }
+})
+setInterval(() => { if (state.tab === 'sync') renderSchedules().catch(() => {}) }, 20000)
 
 // ---- Actions for the system agent ---------------------------------------------------
 
@@ -428,6 +549,10 @@ const handlers = {
   }),
   get_job: (a) => call(() => api('POST', 'job', { id: a.id })),
   list_history: () => call(async () => ({ history: (await api('GET', 'history')).history.slice(0, 20) })),
+  preview_sync: (a) => call(() => api('POST', 'preview', { mode: a.mode || 'sync', from: { remote: a.from, path: a.fromPath || '' }, to: { remote: a.to, path: a.toPath || '' } })),
+  search_files: (a) => call(() => api('POST', 'search', { remote: a.remote, query: a.query })),
+  list_schedules: () => call(() => api('GET', 'schedules')),
+  add_schedule: (a) => call(async () => { const out = await api('POST', 'schedules', { mode: a.mode || 'sync', everyMinutes: a.everyMinutes, from: { remote: a.from, path: a.fromPath || '' }, to: { remote: a.to, path: a.toPath || '' } }); renderSchedules().catch(() => {}); return out }),
 }
 import('acde:actions').then((module) => {
   const actions = module.actions || module.default

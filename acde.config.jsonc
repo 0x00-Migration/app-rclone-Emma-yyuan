@@ -144,6 +144,116 @@
       "annotations": {
         "readOnly": true
       }
+    },
+    {
+      "name": "preview_sync",
+      "description": "Show which files a sync or copy would copy, update or delete, without changing anything.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string"
+          },
+          "fromPath": {
+            "type": "string"
+          },
+          "to": {
+            "type": "string"
+          },
+          "toPath": {
+            "type": "string"
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "sync",
+              "copy"
+            ]
+          }
+        },
+        "required": [
+          "from",
+          "to"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnly": true
+      }
+    },
+    {
+      "name": "search_files",
+      "description": "Find files and folders in a remote whose path contains the words.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "remote": {
+            "type": "string"
+          },
+          "query": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "remote",
+          "query"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnly": true
+      }
+    },
+    {
+      "name": "list_schedules",
+      "description": "List the scheduled syncs with their next and last run.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnly": true
+      }
+    },
+    {
+      "name": "add_schedule",
+      "description": "Sync or copy one remote to another automatically every N minutes (1 to 1440) while the app is open.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string"
+          },
+          "fromPath": {
+            "type": "string"
+          },
+          "to": {
+            "type": "string"
+          },
+          "toPath": {
+            "type": "string"
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "sync",
+              "copy"
+            ]
+          },
+          "everyMinutes": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1440
+          }
+        },
+        "required": [
+          "from",
+          "to",
+          "everyMinutes"
+        ],
+        "additionalProperties": false
+      }
     }
   ],
   // optional: capabilities the app can run without; they are not imported statically but taken with

@@ -66,9 +66,25 @@ acdev install        # 装进 Dopame OS
    - 「历史」页列出每次传输：结果、开始时间、传了多少、文件数、错误数、用时；「详情」里是每个文件。
    - 出错的例子：同步时「从」里面的文件夹填一个不存在的名字（如 `No such folder`）→ 结果是「失败」，红框里写着 rclone 的错误 `directory not found`。关掉再开，这条记录还在。
 
+## 新功能
+
+原项目只有命令行。下面 4 个是这个应用新加的，都有界面、总管能调用的 action 和端到端测试。
+
+1. **预演**：「同步」页点 **预演**，列出这次会新增、更新、删除哪些文件（绿色 +、蓝色 ~、红色 −），以及有多少已经一样。只看不改，用的是 rclone 的 `operations/check`。复制方式不会删文件，「到」里多出来的只提示数量。
+   - 验证：从 `Docs` 到空的 `Backup` 点预演 → 显示「新增 8」和 8 个文件名；打开 `Backup`，还是空的。
+   - action：`preview_sync`
+2. **搜索文件**：「文件」页右上角输入文件名回车，在整个远端里（包括子文件夹）找，结果带所在位置；点结果跳到它所在的文件夹。
+   - 验证：在 `Docs` 里搜 `photo-3` → 「找到 1 个」，位置是 `Docs / Photos`；点它进入 `Photos`。
+   - action：`search_files`
+3. **远端大小**：「文件」页路径旁显示这个远端一共多少个文件、占多少空间（rclone `operations/size`）。
+   - 验证：打开 `Docs` → 「8 个文件 · 12 MB」。
+4. **定时同步**：「同步」页下方，用上面选好的「从」「到」和方式，设每隔几分钟（1–1440）自动同步。设置存在应用数据目录的 `schedules.json`，关掉再开还在；应用开着时到点就跑，关着时错过的，下次打开补一次。可以「立即运行」或删除。定时跑的任务在历史里标「定时」。
+   - 验证：设「每 30 分钟」→ 列表出现这一条；关掉再开还在；点「立即运行」→ 完成，历史第一条标着「定时」。
+   - action：`add_schedule`、`list_schedules`
+
 ## 总管能调用（actions）
 
-`acde.config.jsonc` 里声明了 6 个 action，页面用 `acde:actions` 回答。
+`acde.config.jsonc` 里声明了 10 个 action，页面用 `acde:actions` 回答。
 
 | action | 做什么 | 只读 |
 |---|---|---|
@@ -78,6 +94,10 @@ acdev install        # 装进 Dopame OS
 | `start_sync` | 同步或复制，默认等它跑完再回答（`wait: false` 立刻回答） | 会删目标里多出的文件（同步方式） |
 | `get_job` | 某个任务的状态和实时进度 | 是 |
 | `list_history` | 最近 20 次传输的结果和错误 | 是 |
+| `preview_sync` | 预演：会新增、更新、删除哪些文件 | 是 |
+| `search_files` | 按名字在远端里找文件 | 是 |
+| `list_schedules` | 列出定时同步和下次、上次运行时间 | 是 |
+| `add_schedule` | 添加定时同步（每 1–1440 分钟） | |
 
 ```sh
 acdev action rclone create_remote '{"name":"Docs","folder":"Documents"}'
@@ -101,6 +121,10 @@ acdev action rclone list_history
 | 同步 | 出现进度条，显示完成，文件到了 `Backup` |
 | 历史和错误 | 不存在的文件夹同步失败，刷新后历史里还有这条和错误原因 |
 | 总管调用 | create_remote、list_files、start_sync、list_history，以及 not_found 错误 |
+| 新功能：预演 | 列出 8 个新增文件，目标文件夹没被改动 |
+| 新功能：搜索 | 在子文件夹里找到文件，点结果进入所在文件夹 |
+| 新功能：大小 | 显示「8 个文件 · 12 MB」 |
+| 新功能：定时同步 | 添加后刷新还在，立即运行完成，历史标「定时」 |
 
 ```sh
 acdev test

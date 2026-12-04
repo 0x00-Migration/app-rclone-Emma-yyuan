@@ -37,8 +37,14 @@
 
         <section id="panel-browse" role="tabpanel" aria-labelledby="tab-browse" class="panel">
           <div class="toolbar">
-            <ol id="breadcrumb" class="breadcrumb" data-i18n-label="browse"></ol>
+            <div class="toolbar-left">
+              <ol id="breadcrumb" class="breadcrumb" data-i18n-label="browse"></ol>
+              <span id="sizeText" class="size-text" aria-live="polite"></span>
+            </div>
             <div class="toolbar-actions">
+              <form id="searchForm" class="search" role="search">
+                <input id="searchInput" type="search" data-i18n-placeholder="searchPlaceholder" data-i18n-label="search" />
+              </form>
               <button id="refreshButton" type="button" class="button ghost" data-i18n="refresh"></button>
               <button id="newFolderButton" type="button" class="button ghost" data-i18n="newFolder"></button>
             </div>
@@ -70,10 +76,25 @@
             </fieldset>
             <p id="syncWarning" class="warning" data-i18n="syncWarning"></p>
             <div class="form-foot">
+              <button id="previewButton" type="button" class="button ghost" data-i18n="preview"></button>
               <button id="startButton" type="submit" class="button primary" data-i18n="start"></button>
             </div>
           </form>
+          <div id="previewCard" class="card preview" hidden aria-live="polite"></div>
           <div id="jobCard" class="card job" hidden aria-live="polite"></div>
+          <section class="card schedules" aria-labelledby="schedulesTitle">
+            <div class="schedules-head">
+              <h3 id="schedulesTitle" data-i18n="schedules"></h3>
+              <form id="scheduleForm" class="schedule-form">
+                <label for="scheduleEvery" data-i18n="every"></label>
+                <input id="scheduleEvery" type="number" min="1" max="1440" step="1" value="60" data-i18n-label="everyMinutes" />
+                <span data-i18n="minutes"></span>
+                <button id="addScheduleButton" type="submit" class="button ghost" data-i18n="addSchedule"></button>
+              </form>
+            </div>
+            <p class="hint" data-i18n="scheduleHint"></p>
+            <ul id="scheduleList" class="schedule-list" role="list"></ul>
+          </section>
         </section>
 
         <section id="panel-history" role="tabpanel" aria-labelledby="tab-history" class="panel" hidden>

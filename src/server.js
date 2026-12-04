@@ -161,6 +161,7 @@ async function follow(entry) {
 				name: t.name, size: t.size, error: t.error || "", checked: !!t.checked,
 			}));
 			saveEntry(entry);
+			if (entry.scheduleId) updateSchedule(entry.scheduleId, { lastStatus: entry.status });
 		} catch (error) {
 			console.error("following job", entry.jobid, error.message);
 		}
@@ -200,6 +201,77 @@ async function fsOf(name, path = "") {
 	if (full !== base && !full.startsWith(base + sep)) throw httpError(400, "the path leaves the remote's folder");
 	return { remote, fs: `${name}:${full.replaceAll("\\", "/")}` };
 }
+
+// ---- Sync jobs ---------------------------------------------------------------------
+
+async function ends(from, to) {
+	const src = await fsOf(from?.remote, from?.path);
+	const dst = await fsOf(to?.remote, to?.path);
+	if (src.fs === dst.fs) throw httpError(400, "the source and the destination are the same folder");
+	return { src, dst };
+}
+
+async function startSync(from, to, mode, trigger, scheduleId) {
+	if (!["sync", "copy"].includes(mode)) throw httpError(400, "mode is sync or copy");
+	const { src, dst } = await ends(from, to);
+	const started = await rc(`sync/${mode}`, { srcFs: src.fs, dstFs: dst.fs, _async: true, createEmptySrcDirs: true });
+	const entry = {
+		id: `${Date.now()}-${started.jobid}`,
+		jobid: started.jobid,
+		mode,
+		trigger,
+		scheduleId: scheduleId || null,
+		from: { remote: from.remote, path: from.path || "" },
+		to: { remote: to.remote, path: to.path || "" },
+		startedAt: new Date().toISOString(),
+		status: "running",
+		bytes: 0, files: 0, errors: 0, error: "",
+	};
+	saveEntry(entry);
+	follow(entry);
+	return entry;
+}
+
+// ---- Scheduled syncs (new feature) -------------------------------------------------
+
+const SCHEDULES = join(DATA, "schedules.json");
+
+function readSchedules() {
+	try { return JSON.parse(readFileSync(SCHEDULES, "utf8")); } catch { return []; }
+}
+
+function writeSchedules(list) {
+	const tmp = `${SCHEDULES}.tmp`;
+	writeFileSync(tmp, JSON.stringify(list, null, 2));
+	renameSync(tmp, SCHEDULES);
+}
+
+function updateSchedule(id, change) {
+	writeSchedules(readSchedules().map((s) => (s.id === id ? { ...s, ...change } : s)));
+}
+
+async function runSchedule(schedule) {
+	const running = readHistory().some((e) => e.scheduleId === schedule.id && e.status === "running");
+	if (running) throw httpError(409, "this schedule is already running");
+	const next = new Date(Date.now() + schedule.everyMinutes * 60000).toISOString();
+	try {
+		const job = await startSync(schedule.from, schedule.to, schedule.mode, "schedule", schedule.id);
+		updateSchedule(schedule.id, { lastRun: job.startedAt, lastStatus: "running", nextRun: next });
+		return job;
+	} catch (error) {
+		updateSchedule(schedule.id, { lastRun: new Date().toISOString(), lastStatus: `failed: ${error.message}`, nextRun: next });
+		throw error;
+	}
+}
+
+// Due schedules run while the app is open; one missed while it was closed runs
+// once when it opens again.
+setInterval(() => {
+	const now = Date.now();
+	for (const schedule of readSchedules()) {
+		if (Date.parse(schedule.nextRun) <= now) runSchedule(schedule).catch((error) => console.error("schedule", schedule.id, error.message));
+	}
+}, 15000);
 
 // ---- HTTP API ---------------------------------------------------------------------
 
@@ -250,24 +322,85 @@ const routes = {
 	},
 	"POST /api/sync": async (req) => {
 		const { from, to, mode = "sync" } = await body(req);
+		return { job: await startSync(from, to, mode, "manual") };
+	},
+	// New feature: preview. Which files a sync or copy would copy, update or
+	// delete, without changing anything (rclone operations/check).
+	"POST /api/preview": async (req) => {
+		const { from, to, mode = "sync" } = await body(req);
 		if (!["sync", "copy"].includes(mode)) throw httpError(400, "mode is sync or copy");
-		const src = await fsOf(from?.remote, from?.path);
-		const dst = await fsOf(to?.remote, to?.path);
-		if (src.fs === dst.fs) throw httpError(400, "the source and the destination are the same folder");
-		const started = await rc(`sync/${mode}`, { srcFs: src.fs, dstFs: dst.fs, _async: true, createEmptySrcDirs: true });
-		const entry = {
-			id: `${Date.now()}-${started.jobid}`,
-			jobid: started.jobid,
-			mode,
+		const { src, dst } = await ends(from, to);
+		const answer = await rc("operations/check", { srcFs: src.fs, dstFs: dst.fs, combined: true }).catch((error) => {
+			if (/directory not found/i.test(error.message)) throw httpError(404, error.message);
+			throw error;
+		});
+		const pick = (mark) => (answer.combined || []).filter((l) => l.startsWith(mark + " ")).map((l) => l.slice(2));
+		return {
+			preview: {
+				mode,
+				copy: pick("+"),
+				update: pick("*"),
+				delete: mode === "sync" ? pick("-") : [],
+				keep: mode === "copy" ? pick("-") : [],
+				same: pick("=").length,
+				errors: answer.error || [],
+			},
+		};
+	},
+	// New feature: search the files of a remote by name.
+	"POST /api/search": async (req) => {
+		const { remote, query } = await body(req);
+		const words = String(query || "").trim().toLowerCase();
+		if (!words) throw httpError(400, "type something to search for");
+		const { fs } = await fsOf(remote, "");
+		const answer = await rc("operations/list", { fs, remote: "", opt: { recurse: true } });
+		const items = (answer.list || [])
+			.filter((i) => i.Path.toLowerCase().includes(words))
+			.slice(0, 200)
+			.map((i) => ({ name: i.Name, path: i.Path, isDir: i.IsDir, size: i.Size, modTime: i.ModTime }));
+		return { items };
+	},
+	// New feature: how many files a remote holds and how much space they take.
+	"POST /api/size": async (req) => {
+		const { remote } = await body(req);
+		const { fs } = await fsOf(remote, "");
+		const answer = await rc("operations/size", { fs });
+		return { count: answer.count, bytes: answer.bytes };
+	},
+	// New feature: scheduled syncs, kept in the data folder.
+	"GET /api/schedules": async () => ({ schedules: readSchedules() }),
+	"POST /api/schedules": async (req) => {
+		const { from, to, mode = "sync", everyMinutes } = await body(req);
+		const every = Number(everyMinutes);
+		if (!Number.isInteger(every) || every < 1 || every > 1440) throw httpError(400, "everyMinutes is a whole number from 1 to 1440");
+		if (!["sync", "copy"].includes(mode)) throw httpError(400, "mode is sync or copy");
+		await ends(from, to);
+		const schedule = {
+			id: `s${Date.now()}`,
 			from: { remote: from.remote, path: from.path || "" },
 			to: { remote: to.remote, path: to.path || "" },
-			startedAt: new Date().toISOString(),
-			status: "running",
-			bytes: 0, files: 0, errors: 0, error: "",
+			mode,
+			everyMinutes: every,
+			createdAt: new Date().toISOString(),
+			nextRun: new Date(Date.now() + every * 60000).toISOString(),
+			lastRun: null,
+			lastStatus: null,
 		};
-		saveEntry(entry);
-		follow(entry);
-		return { job: entry };
+		writeSchedules([...readSchedules(), schedule]);
+		return { schedule };
+	},
+	"DELETE /api/schedules": async (req) => {
+		const { id } = await body(req);
+		const list = readSchedules();
+		if (!list.some((s) => s.id === id)) throw httpError(404, `no schedule "${id}"`);
+		writeSchedules(list.filter((s) => s.id !== id));
+		return { deleted: id };
+	},
+	"POST /api/schedules/run": async (req) => {
+		const { id } = await body(req);
+		const schedule = readSchedules().find((s) => s.id === id);
+		if (!schedule) throw httpError(404, `no schedule "${id}"`);
+		return { job: await runSchedule(schedule) };
 	},
 	"POST /api/job": async (req) => {
 		const { id } = await body(req);

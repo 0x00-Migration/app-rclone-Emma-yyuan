@@ -206,3 +206,11 @@ fieldset { border: 0; margin: 0; padding: 0; }
 .schedule-meta { color: var(--muted); font-size: 12px; }
 .badge.schedule { background: var(--warn-soft); color: var(--warn); }
 .panel { overflow-y: auto; }
+
+/* Small windows: buttons keep their words on one line and the toolbar wraps. */
+.button { white-space: nowrap; }
+.toolbar, .toolbar-actions { flex-wrap: wrap; }
+@media (max-width: 860px) {
+  .app { grid-template-columns: 210px 1fr; }
+  .search input { width: 160px; }
+}

@@ -3,20 +3,124 @@
   <head>
     <meta charset="utf-8" />
     <meta name="color-scheme" content="light dark" />
-    <title>My App</title>
-    <style>
-      :root { color-scheme: light dark }
-      body { margin: 0; padding: 32px; font: 15px/1.5 system-ui, sans-serif; color: #1f1d26; background: #f6f5fa }
-      h1 { margin: 0 0 8px; font-size: 22px }
-      @media (prefers-color-scheme: dark) {
-        body { color: #e8e6f0; background: #1f1d26 }
-      }
-    </style>
+    <title>Rclone</title>
+    <link rel="stylesheet" href="./src/style.css" />
   </head>
   <body>
-    <h1>My App</h1>
-    <p data-i18n="intro"></p>
-    <p id="status"></p>
+    <div class="app">
+      <aside class="sidebar" aria-label="Remotes">
+        <div class="brand">
+          <div class="logo" aria-hidden="true">
+            <svg viewBox="0 0 32 32" width="32" height="32"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5b8cff"/><stop offset="1" stop-color="#7a5cff"/></linearGradient></defs><rect width="32" height="32" rx="9" fill="url(#g)"/><path d="M9 19.5a4.5 4.5 0 0 1 1.2-8.84A6 6 0 0 1 21.6 12a3.8 3.8 0 0 1 .9 7.5" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/><path d="M13 19l3 3 3-3M16 22v-7" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </div>
+          <div>
+            <div class="brand-title" data-i18n="appTitle"></div>
+            <div class="brand-sub" data-i18n="appSubtitle"></div>
+          </div>
+        </div>
+        <div class="section-head">
+          <span data-i18n="remotes"></span>
+          <button id="newRemoteButton" type="button" class="icon-button" data-i18n-label="newRemote">
+            <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M8 3v10M3 8h10" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+          </button>
+        </div>
+        <ul id="remoteList" class="remote-list" role="list" data-i18n-label="remotes"></ul>
+        <div class="sidebar-foot" id="versionText"></div>
+      </aside>
+
+      <main class="main">
+        <nav class="tabs" role="tablist" data-i18n-label="appTitle">
+          <button type="button" role="tab" id="tab-browse" aria-controls="panel-browse" data-tab="browse" data-i18n="browse"></button>
+          <button type="button" role="tab" id="tab-sync" aria-controls="panel-sync" data-tab="sync" data-i18n="sync"></button>
+          <button type="button" role="tab" id="tab-history" aria-controls="panel-history" data-tab="history" data-i18n="history"></button>
+        </nav>
+
+        <section id="panel-browse" role="tabpanel" aria-labelledby="tab-browse" class="panel">
+          <div class="toolbar">
+            <ol id="breadcrumb" class="breadcrumb" data-i18n-label="browse"></ol>
+            <div class="toolbar-actions">
+              <button id="refreshButton" type="button" class="button ghost" data-i18n="refresh"></button>
+              <button id="newFolderButton" type="button" class="button ghost" data-i18n="newFolder"></button>
+            </div>
+          </div>
+          <div id="fileArea" class="card file-area"></div>
+        </section>
+
+        <section id="panel-sync" role="tabpanel" aria-labelledby="tab-sync" class="panel" hidden>
+          <form id="syncForm" class="card sync-form">
+            <div class="sync-ends">
+              <fieldset class="end">
+                <legend data-i18n="source"></legend>
+                <select id="fromRemote" data-i18n-label="source"></select>
+                <input id="fromPath" type="text" data-i18n-placeholder="path" data-i18n-label="path" />
+              </fieldset>
+              <div class="arrow" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="28" height="28"><path d="M4 12h15M14 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              </div>
+              <fieldset class="end">
+                <legend data-i18n="destination"></legend>
+                <select id="toRemote" data-i18n-label="destination"></select>
+                <input id="toPath" type="text" data-i18n-placeholder="path" data-i18n-label="path" />
+              </fieldset>
+            </div>
+            <fieldset class="modes">
+              <legend data-i18n="mode"></legend>
+              <label class="mode"><input type="radio" name="mode" value="sync" checked /><span data-i18n="modeSync"></span></label>
+              <label class="mode"><input type="radio" name="mode" value="copy" /><span data-i18n="modeCopy"></span></label>
+            </fieldset>
+            <p id="syncWarning" class="warning" data-i18n="syncWarning"></p>
+            <div class="form-foot">
+              <button id="startButton" type="submit" class="button primary" data-i18n="start"></button>
+            </div>
+          </form>
+          <div id="jobCard" class="card job" hidden aria-live="polite"></div>
+        </section>
+
+        <section id="panel-history" role="tabpanel" aria-labelledby="tab-history" class="panel" hidden>
+          <div class="toolbar">
+            <h2 class="panel-title" data-i18n="history"></h2>
+            <button id="clearHistoryButton" type="button" class="button ghost" data-i18n="clearHistory"></button>
+          </div>
+          <div id="historyList" class="history"></div>
+        </section>
+      </main>
+    </div>
+
+    <dialog id="remoteDialog" class="dialog" aria-labelledby="remoteDialogTitle">
+      <form method="dialog" id="remoteForm">
+        <h2 id="remoteDialogTitle" data-i18n="newRemote"></h2>
+        <label class="field"><span data-i18n="remoteName"></span><input id="remoteName" required maxlength="40" autocomplete="off" data-i18n-label="remoteName" /></label>
+        <label class="field"><span data-i18n="remoteType"></span><select id="remoteType" data-i18n-label="remoteType"><option value="local" data-i18n="typeLocal"></option></select></label>
+        <label class="field"><span data-i18n="remoteFolder"></span><input id="remoteFolder" autocomplete="off" placeholder="Documents" data-i18n-label="remoteFolder" /></label>
+        <p id="remoteError" class="form-error" role="alert"></p>
+        <div class="dialog-foot">
+          <button type="button" class="button ghost" id="remoteCancel" data-i18n="cancel"></button>
+          <button type="submit" class="button primary" id="remoteCreate" data-i18n="create"></button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog id="confirmDialog" class="dialog" aria-labelledby="confirmText">
+      <form method="dialog">
+        <p id="confirmText"></p>
+        <div class="dialog-foot">
+          <button type="button" class="button ghost" id="confirmCancel" data-i18n="cancel"></button>
+          <button type="button" class="button danger" id="confirmOk" data-i18n="delete"></button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog id="promptDialog" class="dialog" aria-labelledby="promptLabel">
+      <form method="dialog" id="promptForm">
+        <label class="field"><span id="promptLabel" data-i18n="folderName"></span><input id="promptInput" required autocomplete="off" data-i18n-label="folderName" /></label>
+        <div class="dialog-foot">
+          <button type="button" class="button ghost" id="promptCancel" data-i18n="cancel"></button>
+          <button type="submit" class="button primary" data-i18n="create"></button>
+        </div>
+      </form>
+    </dialog>
+
+    <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
     <script type="module" src="./src/main.js"></script>
   </body>
 </html>

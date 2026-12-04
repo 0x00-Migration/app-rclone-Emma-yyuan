@@ -1,2 +1,4 @@
 node_modules/
 .acde/
+# The Windows build of rclone, only for testing on a Windows machine (see README).
+bin/win32-x64/

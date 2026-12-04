@@ -12,7 +12,7 @@
 |---|---|
 | Project | rclone, a command-line file sync tool |
 | Version | v1.76.0 (released 2026-11-06) |
-| License | MIT |
+| License | MIT (see `LICENSE`, copied as is from rclone's `COPYING`) |
 | Part used | the official Linux x86_64 `rclone` binary, through its remote control server `rclone rcd` |
 
 `bin/linux-x64/rclone` is the binary from the official release `rclone-v1.76.0-linux-amd64.zip`, unchanged. Its SHA256 matches the official `SHA256SUMS`; see "Updating rclone" for the download, check and unzip steps.

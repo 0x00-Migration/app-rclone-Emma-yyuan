@@ -12,7 +12,7 @@
 |---|---|
 | 项目 | rclone，命令行文件同步工具 |
 | 版本 | v1.76.0（2026-11-06 发布） |
-| 许可证 | MIT |
+| 许可证 | MIT（见 `LICENSE`，原样复制自 rclone 的 `COPYING`） |
 | 用到的部分 | 官方发布的 Linux x86_64 程序 `rclone`，用它的远程控制服务 `rclone rcd` |
 
 `bin/linux-x64/rclone` 是官方发布包 `rclone-v1.76.0-linux-amd64.zip` 里的程序，没有改动。它的 SHA256 和官方 `SHA256SUMS` 一致：下载、校验、解压的步骤见下面「更新 rclone」。

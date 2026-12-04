@@ -87,6 +87,7 @@ test('new feature: preview lists what a sync would change and changes nothing', 
   await app.getByRole('button', { name: /^(Preview|预演)$/ }).click()
   await expect(app.getByText(/^(8 new|新增 8)$/)).toHaveCount(1)
   await expect(app.getByText('Photos/photo-1.bin')).toHaveCount(1)
+  await expect(app.getByText('null', { exact: true })).toHaveCount(0)
   const backup: any = await acde.action('rclone', 'list_files', { remote: 'Backup' })
   expect(backup.output.items).toHaveLength(0)
 })

@@ -470,7 +470,7 @@ $('previewButton').addEventListener('click', async () => {
       ...preview.delete.map((n) => line('delete', '−', n)),
     ]
     const nothing = !preview.copy.length && !preview.update.length && !preview.delete.length
-    card.replaceChildren(
+    card.replaceChildren(...[
       el('div', { class: 'preview-head' },
         el('span', { text: t('previewTitle', { route: route({ from: choice.from, to: choice.to }) }) }),
         el('button', { type: 'button', class: 'icon-button', 'aria-label': t('cancel'), text: '×', onclick: () => { card.hidden = true } })),
@@ -482,7 +482,7 @@ $('previewButton').addEventListener('click', async () => {
       nothing ? el('div', { class: 'hint', text: t('nothingToDo') }) : el('ul', { class: 'preview-list', 'aria-label': t('preview') }, lines),
       preview.keep.length ? el('div', { class: 'hint', text: t('keepCount', { n: preview.keep.length }) }) : null,
       el('div', { class: 'hint', text: t('previewNote') }),
-    )
+    ].filter(Boolean))
     card.hidden = false
   } catch (error) { toast(error.message, true) }
 })

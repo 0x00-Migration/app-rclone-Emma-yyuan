@@ -110,6 +110,30 @@ acdev action rclone list_history
 
 A missing remote returns the error `not_found`; a duplicate name `exists`; bad arguments `invalid_args`.
 
+### How to test each action (for the system agent's review)
+
+Call them in this order on a freshly installed app. On first start the app has made `Files/Documents` (8 files, 12 MB, 6 of them in `Photos`) and an empty `Files/Backup`.
+
+| Step | action | Core function | Test data | Expected result |
+|---|---|---|---|---|
+| 1 | `create_remote` | 1. create a local folder remote | `{"name":"Docs","folder":"Documents"}` | `{"remote":{"name":"Docs","type":"local","folder":"Documents"}}`; **Docs** appears on the left |
+| 2 | `create_remote` | 1. create a local folder remote | `{"name":"Backup","folder":"Backup"}` | `{"remote":{"name":"Backup",…}}`; **Backup** appears on the left |
+| 3 | `list_remotes` | 1. remotes kept after reopening | `{}` | `remotes` has `Docs` and `Backup` |
+| 4 | `list_files` | 2. browse files and folders | `{"remote":"Docs"}` | `items` has the folder `Photos` and the files `Notes.md` and `Welcome.txt`, with sizes and times |
+| 5 | `preview_sync` | new feature: preview | `{"from":"Docs","to":"Backup","mode":"copy"}` | `copy` lists 8 files, `update` and `delete` are empty; `Backup` is still empty |
+| 6 | `start_sync` | 3. sync to another remote | `{"from":"Docs","to":"Backup","mode":"copy"}` | answers when it is done: `job.status` is `done`, `job.files` is `8`, `job.errors` is `0`; the "Sync" tab shows the progress and "Done" |
+| 7 | `list_files` | 3. the files arrived | `{"remote":"Backup"}` | the same 3 items as step 4 |
+| 8 | `list_history` | 4. transfer history | `{}` | the first entry is `Docs → Backup` with `status` `done` |
+| 9 | `start_sync` | 4. errors | `{"from":"Docs","fromPath":"No such folder","to":"Backup","mode":"copy"}` | `job.status` is `failed` and `job.error` has `directory not found`; it is the first entry of `list_history` |
+| 10 | `get_job` | 3. progress | `{"id":"<job.id from step 6>"}` | that job's result, bytes and files transferred |
+| 11 | `search_files` | new feature: search | `{"remote":"Docs","query":"photo-3"}` | `items` has only `Photos/photo-3.bin` |
+| 12 | `add_schedule` | new feature: scheduled sync | `{"from":"Docs","to":"Backup","mode":"copy","everyMinutes":30}` | `{"schedule":{…,"everyMinutes":30}}`; it appears below the "Sync" tab |
+| 13 | `list_schedules` | new feature: scheduled sync kept | `{}` | has the schedule from step 12, with its next run |
+| 14 | `list_files` | errors | `{"remote":"Nope"}` | error `not_found` |
+
+`start_sync` in "sync" mode deletes extra files in the target, so the system asks the user first; use "copy" (`"mode":"copy"`) for testing.
+
+
 Every button, input, select, tab and progress bar has a name, so the system agent can also operate the interface directly.
 
 ## End-to-end tests
@@ -127,10 +151,20 @@ Every button, input, select, tab and progress bar has a name, so the system agen
 | New feature: search | finds a file in a sub folder; clicking it opens that folder |
 | New feature: size | shows "8 files · 12 MB" |
 | New feature: scheduled sync | still there after a reload, Run now finishes, history marked "Scheduled" |
+| Action table | calls the steps of "How to test each action" in order; every result is the one the table gives |
 
 ```sh
 acdev test
 ```
+
+## Differences from the original
+
+- The original is a command-line tool; this is a graphical app. It uses a part of rclone: local folder remotes, browsing, sync and copy, preview (`operations/check`), search, size, job progress and the transfer history.
+- Cloud remotes (S3, Google Drive, …) cannot be created, and `mount`, `serve` and `crypt` have no interface.
+- A remote can only be a folder inside the app's `Files` folder, not anywhere else on the system.
+- rclone's own web interface (`--rc-web-gui`) is not used, because it downloads itself from the internet.
+- Scheduled syncs are added by this app and run only while the app is open; the original has no scheduler of its own.
+- The config `rclone.conf` and the transfer history are in the app data folder, not in the original's default `~/.config/rclone`.
 
 ## Known issues
 

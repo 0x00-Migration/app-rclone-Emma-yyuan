@@ -11,6 +11,8 @@
   "description": "Sync and back up folders with rclone: local remotes, a file browser, live progress and a transfer history.",
   "icon": "icon.svg",
   "size": [1180, 760],
+  // The backend runs rclone next to it; heapMb 1024 lifts the memory limit to 4 GiB (FAQ Q19).
+  "heapMb": 1024,
   "entry": "index.html",
   // capabilities: the system features the app uses. "fs": true gives the app's private folder and the folders the user
   // picks for it; name public places in fs.roots, and declaring one is what gives the app access to it:

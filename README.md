@@ -110,6 +110,30 @@ acdev action rclone list_history
 
 远端不存在时，回答是错误 `not_found`；名称重复是 `exists`；参数不对是 `invalid_args`。
 
+### 每个动作怎么测（总管评测用）
+
+在刚装好的应用上按顺序调用。第一次打开时应用已经建好 `Files/Documents`（8 个文件，共 12 MB，其中 6 个在 `Photos` 里）和空的 `Files/Backup`。
+
+| 顺序 | action | 对应核心功能 | 测试数据 | 预期结果 |
+|---|---|---|---|---|
+| 1 | `create_remote` | 1. 新建本地目录远端 | `{"name":"Docs","folder":"Documents"}` | `{"remote":{"name":"Docs","type":"local","folder":"Documents"}}`；左边出现 **Docs** |
+| 2 | `create_remote` | 1. 新建本地目录远端 | `{"name":"Backup","folder":"Backup"}` | `{"remote":{"name":"Backup",…}}`；左边出现 **Backup** |
+| 3 | `list_remotes` | 1. 远端重开还在 | `{}` | `remotes` 里有 `Docs` 和 `Backup` |
+| 4 | `list_files` | 2. 浏览文件和目录 | `{"remote":"Docs"}` | `items` 里有文件夹 `Photos`、文件 `Notes.md` 和 `Welcome.txt`，带大小和时间 |
+| 5 | `preview_sync` | 新功能：预演 | `{"from":"Docs","to":"Backup","mode":"copy"}` | `copy` 里有 8 个文件，`update`、`delete` 是空的；`Backup` 里还是空的 |
+| 6 | `start_sync` | 3. 同步到另一个远端 | `{"from":"Docs","to":"Backup","mode":"copy"}` | 等它跑完再回答：`job.status` 是 `done`，`job.files` 是 `8`，`job.errors` 是 `0`；界面「同步」页显示进度和完成 |
+| 7 | `list_files` | 3. 文件到了 | `{"remote":"Backup"}` | 和第 4 步一样的 3 项 |
+| 8 | `list_history` | 4. 传输历史 | `{}` | 第一条是 `Docs → Backup`，`status` 是 `done` |
+| 9 | `start_sync` | 4. 出错信息 | `{"from":"Docs","fromPath":"No such folder","to":"Backup","mode":"copy"}` | `job.status` 是 `failed`，`job.error` 里有 `directory not found`；`list_history` 第一条就是它 |
+| 10 | `get_job` | 3. 进度 | `{"id":"<第 6 步的 job.id>"}` | 这次任务的结果、已传字节数和文件数 |
+| 11 | `search_files` | 新功能：搜索 | `{"remote":"Docs","query":"photo-3"}` | `items` 里只有 `Photos/photo-3.bin` |
+| 12 | `add_schedule` | 新功能：定时同步 | `{"from":"Docs","to":"Backup","mode":"copy","everyMinutes":30}` | `{"schedule":{…,"everyMinutes":30}}`；「同步」页下方出现这一条 |
+| 13 | `list_schedules` | 新功能：定时同步重开还在 | `{}` | 有第 12 步那一条，带下次运行时间 |
+| 14 | `list_files` | 出错时 | `{"remote":"Nope"}` | 错误 `not_found` |
+
+`start_sync` 的「同步」方式会删掉目标里多出来的文件，所以系统会先问一下用户；测试时用「复制」（`"mode":"copy"`）。
+
+
 界面上每个按钮、输入框、下拉框、标签页、进度条都有名字，总管也能直接点界面操作。
 
 ## 端到端测试
@@ -127,10 +151,20 @@ acdev action rclone list_history
 | 新功能：搜索 | 在子文件夹里找到文件，点结果进入所在文件夹 |
 | 新功能：大小 | 显示「8 个文件 · 12 MB」 |
 | 新功能：定时同步 | 添加后刷新还在，立即运行完成，历史标「定时」 |
+| 动作表 | 按「每个动作怎么测」一步步调用，每步结果都和表里写的一样 |
 
 ```sh
 acdev test
 ```
+
+## 和原项目的不同
+
+- 原项目是命令行工具，这里是图形界面。用到的是 rclone 的一部分：本地文件夹远端、浏览、同步和复制、预演（`operations/check`）、搜索、大小、任务进度和传输记录。
+- 不能建网盘类远端（S3、Google Drive 等），也没有 `mount`、`serve`、`crypt` 这些命令的界面。
+- 远端只能是应用 `Files` 文件夹里的文件夹，不能指向系统里别的位置。
+- 不用 rclone 自带的网页界面（`--rc-web-gui`），它要从网上下载。
+- 定时同步是这个应用加的，只在应用开着时运行；原项目本身没有定时功能。
+- 配置 `rclone.conf` 和传输历史放在应用数据目录，不在原项目默认的 `~/.config/rclone`。
 
 ## 已知问题
 

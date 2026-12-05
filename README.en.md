@@ -88,18 +88,20 @@ The original has only a command line. These 4 are new in this app; each has an i
 
 `acde.config.jsonc` declares 10 actions, answered by the page through `acde:actions`.
 
-| action | Does | Read only |
-|---|---|---|
-| `list_remotes` | Lists remotes and their folders | yes |
-| `create_remote` | Creates a local remote for a folder in Files | |
-| `list_files` | Lists a folder in a remote | yes |
-| `start_sync` | Sync or copy; by default waits for it to finish (`wait: false` answers at once) | deletes extra files in the target (sync mode) |
-| `get_job` | A job's state and live progress | yes |
-| `list_history` | The last 20 transfers with results and errors | yes |
-| `preview_sync` | Preview: which files would be added, updated or deleted | yes |
-| `search_files` | Find files in a remote by name | yes |
-| `list_schedules` | Lists scheduled syncs with next and last run | yes |
-| `add_schedule` | Adds a scheduled sync (every 1–1440 minutes) | |
+| action | Does | Read only | Changes or deletes data |
+|---|---|---|---|
+| `list_remotes` | Lists remotes and their folders | yes | No |
+| `create_remote` | Creates a local remote for a folder in Files (an existing name returns an error, nothing is overwritten) | no | No |
+| `list_files` | Lists a folder in a remote | yes | No |
+| `start_sync` | Sync or copy; by default waits for it to finish (`wait: false` answers at once) | no | Yes: sync mode deletes files in the target that the source does not have, copy mode overwrites files with the same name in the target |
+| `get_job` | A job's state and live progress | yes | No |
+| `list_history` | The last 20 transfers with results and errors | yes | No |
+| `preview_sync` | Preview: which files would be added, updated or deleted | yes | No |
+| `search_files` | Find files in a remote by name | yes | No |
+| `list_schedules` | Lists scheduled syncs with next and last run | yes | No |
+| `add_schedule` | Adds a scheduled sync (every 1–1440 minutes) | no | Yes: the default sync mode deletes extra files in the target on every run, copy mode overwrites files with the same name |
+
+Actions marked "Yes" carry `"destructive": true` in `acde.config.jsonc`; when the agent calls one, Dopame stops at a system confirm dialog first (FAQ Q22). The others run directly.
 
 ```sh
 acdev action rclone create_remote '{"name":"Docs","folder":"Documents"}'

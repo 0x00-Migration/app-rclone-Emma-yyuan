@@ -255,6 +255,9 @@
           "everyMinutes"
         ],
         "additionalProperties": false
+      },
+      "annotations": {
+        "destructive": true
       }
     }
   ],

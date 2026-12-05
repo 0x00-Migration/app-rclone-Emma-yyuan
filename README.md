@@ -88,18 +88,20 @@ acdev install        # 装进 Dopame OS
 
 `acde.config.jsonc` 里声明了 10 个 action，页面用 `acde:actions` 回答。
 
-| action | 做什么 | 只读 |
-|---|---|---|
-| `list_remotes` | 列出远端和对应文件夹 | 是 |
-| `create_remote` | 给 Files 里的一个文件夹建本地远端 | |
-| `list_files` | 列出远端里某个文件夹的内容 | 是 |
-| `start_sync` | 同步或复制，默认等它跑完再回答（`wait: false` 立刻回答） | 会删目标里多出的文件（同步方式） |
-| `get_job` | 某个任务的状态和实时进度 | 是 |
-| `list_history` | 最近 20 次传输的结果和错误 | 是 |
-| `preview_sync` | 预演：会新增、更新、删除哪些文件 | 是 |
-| `search_files` | 按名字在远端里找文件 | 是 |
-| `list_schedules` | 列出定时同步和下次、上次运行时间 | 是 |
-| `add_schedule` | 添加定时同步（每 1–1440 分钟） | |
+| action | 做什么 | 只读 | 会删改数据 |
+|---|---|---|---|
+| `list_remotes` | 列出远端和对应文件夹 | 是 | 否 |
+| `create_remote` | 给 Files 里的一个文件夹建本地远端（同名已存在时报错，不覆盖） | 否 | 否 |
+| `list_files` | 列出远端里某个文件夹的内容 | 是 | 否 |
+| `start_sync` | 同步或复制，默认等它跑完再回答（`wait: false` 立刻回答） | 否 | 是：同步方式会删掉目标里多出的文件，复制方式会覆盖目标里已有的同名文件 |
+| `get_job` | 某个任务的状态和实时进度 | 是 | 否 |
+| `list_history` | 最近 20 次传输的结果和错误 | 是 | 否 |
+| `preview_sync` | 预演：会新增、更新、删除哪些文件 | 是 | 否 |
+| `search_files` | 按名字在远端里找文件 | 是 | 否 |
+| `list_schedules` | 列出定时同步和下次、上次运行时间 | 是 | 否 |
+| `add_schedule` | 添加定时同步（每 1–1440 分钟） | 否 | 是：默认的同步方式每次运行都会删掉目标里多出的文件，复制方式会覆盖同名文件 |
+
+标「会删改数据：是」的 action 在 `acde.config.jsonc` 里带 `"destructive": true`；总管调用它们时，Dopame 会先弹出系统确认框，由用户确认后才执行（FAQ Q22）。其余 action 直接执行。
 
 ```sh
 acdev action rclone create_remote '{"name":"Docs","folder":"Documents"}'

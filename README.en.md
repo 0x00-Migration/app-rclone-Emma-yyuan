@@ -185,7 +185,7 @@ acdev test
 
 - Only "local folder" remotes are supported, which is what the task asks for. rclone's cloud remotes need sign-in and the internet, and have no interface here.
 - When syncing many small files, progress refreshes every 0.5 s.
-- On the public Dopame images up to 2026-12-05 (acdes 0.2.1), backend data under the app data folder is not kept after quit (the remotes in clone.conf, the transfer history and the schedules live there), and the app memory cap is only 1 GiB; FAQ Q22 says the review image fixed both.
+- Data: closing and reopening the app keeps its data (the remotes, transfer history and schedules in the app data folder). Verified in a Dopame VM (image dopameos-20261205: the data was there after quitting the app and after restarting the session). Memory: without heapMb the cap is 1 GiB, with heapMb: 1024 it is 4 GiB (FAQ Q19); this app sets `heapMb: 1024`, so the cap is 4 GiB.
 - To develop and test on Windows, put the Windows `rclone.exe` in `bin/win32-x64/` (that folder is not in the repository, see below). Dopame OS only uses `bin/linux-x64/rclone`.
 
 ## Updating rclone

@@ -52,6 +52,8 @@ The original is a command-line tool. The interface here is new (`index.html`, `s
 
 No services are installed on site.
 
+Memory: the app sets heapMb: 1024 in cde.config.jsonc; the sandbox memory cap is 4 × heapMb, which is 4 GiB (FAQ Q19; 1 GiB without it).
+
 ## Core functions and how to verify
 
 1. **Create a local folder remote**
@@ -136,8 +138,19 @@ Call them in this order on a freshly installed app. On first start the app has m
 `start_sync` in "sync" mode deletes extra files in the target, so the system asks the user first; use "copy" (`"mode":"copy"`) for testing.
 
 
-Every button, input, select, tab and progress bar has a name, so the system agent can also operate the interface directly.
+### The system agent can operate the UI
 
+The agent works through the roles and names in the page's semantic tree (names below are for the English interface; the interface follows the system language):
+
+- Left side: **New remote** is a button; each remote is a button named like "remote name (folder)"; the delete button next to each remote is named "Delete remote: name".
+- The tabs **Files / Sync / History** are `tab`s.
+- Files tab: **Search files** is a search box; **Refresh** and **New folder** are buttons; the file list is a table named "Files", and every folder and file is a button named after it.
+- Sync tab: **From** and **To** are selects, each with a "Folder in it (optional)" text box; the two modes are radios; **Preview** and **Start** are buttons; the progress bar is a `progressbar` named "Progress"; for scheduled syncs, "Minutes between runs" is a number box, **Add with the settings above** is a button, and each schedule has a "Delete scheduled sync: route" button.
+- New remote dialog: the **Name**, **Type** and **Folder** inputs have names, **Create** and **Cancel** are buttons, and an error message is an `alert`.
+- History tab: **Clear history** is a button; each record is an `article` named "route status".
+- The message at the bottom is a `status` region.
+
+The end-to-end tests use these same names (`e2e/app.e2e.ts` finds controls by role and name, never by pixel position).
 ## End-to-end tests
 
 `e2e/app.e2e.ts` runs in the real runtime, and each test starts with an empty data folder. Run twice in a row with acdev 1.2.3, all pass:
@@ -172,6 +185,7 @@ acdev test
 
 - Only "local folder" remotes are supported, which is what the task asks for. rclone's cloud remotes need sign-in and the internet, and have no interface here.
 - When syncing many small files, progress refreshes every 0.5 s.
+- On the public Dopame images up to 2026-12-05 (acdes 0.2.1), backend data under the app data folder is not kept after quit (the remotes in clone.conf, the transfer history and the schedules live there), and the app memory cap is only 1 GiB; FAQ Q22 says the review image fixed both.
 - To develop and test on Windows, put the Windows `rclone.exe` in `bin/win32-x64/` (that folder is not in the repository, see below). Dopame OS only uses `bin/linux-x64/rclone`.
 
 ## Updating rclone
